@@ -1,0 +1,152 @@
+Lead_ID,Lead_Name,Created_Date,Source,Sales_Rep,Status
+L0001,"Lead 1",2026-12-04,Website,Sara,New
+L0002,"Lead 2",2026-12-08,Website,Meera,New
+L0003,"Lead 3",2026-12-16,LinkedIn,Rahul,New
+L0004,"Lead 4",2026-12-07,Referral,Vikram,Lost
+L0005,"Lead 5",2026-12-11,"Cold Call",Asha,Lost
+L0006,"Lead 6",2026-12-16,LinkedIn,Sara,Lost
+L0007,"Lead 7",2026-12-01,Event,Rahul,Converted
+L0008,"Lead 8",2026-12-14,LinkedIn,,Lost
+L0009,"Lead 9",2026-12-11,LinkedIn,Sara,Converted
+L0010,"Lead 10",2026-12-16,LinkedIn,Meera,Converted
+L0011,"Lead 11",2026-12-09,"Cold Call",Sara,Converted
+L0012,"Lead 12",2026-12-04,"Cold Call",Rahul,Converted
+L0013,"Lead 13",2026-10-29,Referral,Sara,New
+L0014,"Lead 14",2026-02-16,LinkedIn,Meera,Converted
+L0015,"Lead 15",2025-10-15,Event,Vikram,Lost
+L0016,"Lead 16",2025-10-24,Website,Vikram,New
+L0017,"Lead 17",2026-01-02,Referral,Meera,Converted
+L0018,"Lead 18",2026-05-16,Event,Asha,New
+L0019,"Lead 19",2026-03-16,LinkedIn,Vikram,Converted
+L0020,"Lead 20",2026-07-27,Event,Asha,Converted
+L0021,"Lead 21",2025-11-21,Referral,Sara,Converted
+L0022,"Lead 22",2026-09-29,Website,Rahul,Lost
+L0023,"Lead 23",2026-06-21,Referral,Vikram,New
+L0024,"Lead 24",2026-01-17,Event,Asha,New
+L0025,"Lead 25",2025-11-15,LinkedIn,Rahul,Converted
+L0026,"Lead 26",2026-01-19,,Meera,Converted
+L0027,"Lead 27",2026-10-17,LinkedIn,Rahul,Converted
+L0028,"Lead 28",2026-02-02,Referral,Sara,New
+L0029,"Lead 29",2026-05-12,Website,Asha,New
+L0030,"Lead 30",2025-09-25,"Cold Call",Vikram,New
+L0031,"Lead 31",2026-03-21,Referral,Rahul,Lost
+L0032,"Lead 32",2026-04-29,Event,Rahul,Converted
+L0033,"Lead 33",2026-11-24,Event,Meera,Converted
+L0034,"Lead 34",2025-10-15,"Cold Call",Sara,New
+L0035,"Lead 35",2026-11-05,Event,Sara,Converted
+L0036,"Lead 36",2025-11-29,Referral,Asha,New
+L0037,"Lead 37",2026-02-23,Referral,Sara,Lost
+L0038,"Lead 38",2025-09-05,Website,Asha,New
+L0039,"Lead 39",2025-10-25,Event,Sara,New
+L0040,"Lead 40",2026-04-18,"Cold Call",Sara,Converted
+L0041,"Lead 41",2026-10-15,"Cold Call",Asha,Converted
+L0042,"Lead 42",2025-12-11,"Cold Call",Rahul,Converted
+L0043,"Lead 43",2026-01-19,Website,Sara,Lost
+L0044,"Lead 44",2026-09-06,"Cold Call",Sara,Lost
+L0045,"Lead 45",2025-09-07,Referral,Rahul,Converted
+L0046,"Lead 46",2026-07-15,Website,Vikram,New
+L0047,"Lead 47",2026-11-13,Website,Rahul,New
+L0048,"Lead 48",2026-10-29,Website,Rahul,Converted
+L0049,"Lead 49",2026-11-16,"Cold Call",Sara,Converted
+L0050,"Lead 50",2026-09-16,Referral,Rahul,Converted
+L0051,"Lead 51",2026-09-12,Referral,Rahul,New
+L0052,"Lead 52",2026-09-29,Event,Vikram,Lost
+L0053,"Lead 53",2025-09-24,LinkedIn,Meera,New
+L0054,"Lead 54",2025-11-24,Event,Meera,Lost
+L0055,"Lead 55",2026-06-15,Website,Vikram,Converted
+L0056,"Lead 56",2026-07-06,Website,Vikram,New
+L0057,"Lead 57",2026-10-20,LinkedIn,Vikram,Converted
+L0058,"Lead 58",2025-11-29,"Cold Call",Sara,New
+L0059,"Lead 59",2025-11-01,Website,Sara,Lost
+L0060,"Lead 60",2025-11-19,Website,Vikram,Converted
+L0061,"Lead 61",2025-12-29,Event,Asha,New
+L0062,"Lead 62",2025-12-26,Event,Asha,New
+L0063,"Lead 63",2026-09-03,Event,Meera,New
+L0064,"Lead 64",2026-04-07,Referral,Asha,Converted
+L0065,"Lead 65",2026-09-09,LinkedIn,Sara,Lost
+L0066,"Lead 66",2026-07-03,Website,Sara,Lost
+L0067,"Lead 67",2026-12-03,Referral,Rahul,New
+L0068,"Lead 68",2026-11-04,Website,Sara,Converted
+L0069,"Lead 69",2026-06-25,"Cold Call",Sara,Converted
+L0070,"Lead 70",2026-03-07,"Cold Call",Rahul,Converted
+L0071,"Lead 71",2026-09-20,Event,Rahul,New
+L0072,"Lead 72",2026-03-22,Event,Rahul,Converted
+L0073,"Lead 73",2026-11-10,Event,Sara,New
+L0074,"Lead 74",2026-06-04,Event,Vikram,New
+L0075,"Lead 75",2026-08-18,Referral,Rahul,New
+L0076,"Lead 76",2026-10-25,LinkedIn,Vikram,Converted
+L0077,"Lead 77",2026-01-08,"Cold Call",Meera,Converted
+L0078,"Lead 78",2025-10-28,Website,Rahul,New
+L0079,"Lead 79",2025-10-05,"Cold Call",Sara,New
+L0080,"Lead 80",2026-08-23,LinkedIn,Meera,New
+L0081,"Lead 81",2026-07-26,Referral,Sara,Converted
+L0082,"Lead 82",2025-11-25,Referral,Meera,Converted
+L0083,"Lead 83",2026-01-10,"Cold Call",Rahul,New
+L0084,"Lead 84",2026-06-21,LinkedIn,Asha,New
+L0085,"Lead 85",2025-09-12,Referral,Sara,Lost
+L0086,"Lead 86",2026-05-17,LinkedIn,Rahul,Converted
+L0087,"Lead 87",2026-08-01,Event,Rahul,Lost
+L0088,"Lead 88",2026-08-22,Event,Vikram,Lost
+L0089,"Lead 89",2026-01-24,Website,Sara,Lost
+L0090,"Lead 90",2026-02-15,Referral,Meera,Lost
+L0091,"Lead 91",2025-10-20,Website,Vikram,New
+L0092,"Lead 92",2026-09-27,"Cold Call",Meera,Lost
+L0093,"Lead 93",2026-07-09,Referral,Vikram,New
+L0094,"Lead 94",2026-04-03,Event,Rahul,Lost
+L0095,"Lead 95",2025-11-21,Event,Asha,Converted
+L0096,"Lead 96",2026-01-22,Referral,Vikram,Converted
+L0097,"Lead 97",2025-10-16,Event,Rahul,Lost
+L0098,"Lead 98",2026-09-03,Website,Sara,Converted
+L0099,"Lead 99",2026-07-20,Website,Vikram,Converted
+L0100,"Lead 100",2026-03-12,Website,Meera,New
+L0101,"Lead 101",2026-04-29,"Cold Call",Rahul,Converted
+L0102,"Lead 102",2026-07-31,"Cold Call",Sara,Converted
+L0103,"Lead 103",2026-10-18,"Cold Call",Vikram,New
+L0104,"Lead 104",2025-12-04,LinkedIn,Meera,Converted
+L0105,"Lead 105",2026-03-18,"Cold Call",Sara,New
+L0106,"Lead 106",2026-08-08,LinkedIn,Vikram,Lost
+L0107,"Lead 107",2025-11-05,"Cold Call",Rahul,Lost
+L0108,"Lead 108",2026-07-07,Referral,Meera,New
+L0109,"Lead 109",2026-06-02,LinkedIn,Rahul,Converted
+L0110,"Lead 110",2026-10-15,"Cold Call",Meera,New
+L0111,"Lead 111",2026-04-08,Website,Asha,New
+L0112,"Lead 112",2026-05-27,"Cold Call",Vikram,Converted
+L0113,"Lead 113",2025-09-28,LinkedIn,Rahul,New
+L0114,"Lead 114",2026-08-03,Website,Sara,Converted
+L0115,"Lead 115",2026-10-09,Website,Meera,Converted
+L0116,"Lead 116",2026-08-28,Website,Vikram,New
+L0117,"Lead 117",2026-11-05,Event,Vikram,Converted
+L0118,"Lead 118",2025-11-19,Referral,Vikram,New
+L0119,"Lead 119",2026-06-05,Event,Vikram,Converted
+L0120,"Lead 120",2026-11-13,Website,Vikram,New
+L0121,"Lead 121",2026-09-06,LinkedIn,Asha,Lost
+L0122,"Lead 122",2026-07-04,Event,Asha,Converted
+L0123,"Lead 123",2026-02-25,Website,Rahul,New
+L0124,"Lead 124",2025-11-25,Referral,Asha,Converted
+L0125,"Lead 125",2025-10-09,Referral,Vikram,Converted
+L0126,"Lead 126",2025-12-13,Event,Meera,Converted
+L0127,"Lead 127",2026-09-29,Website,Meera,Converted
+L0128,"Lead 128",2026-09-15,Referral,Sara,Converted
+L0129,"Lead 129",2026-11-22,LinkedIn,Meera,New
+L0130,"Lead 130",2026-01-29,Referral,Vikram,Converted
+L0131,"Lead 131",2026-03-07,Event,Meera,New
+L0132,"Lead 132",2025-12-10,Website,Asha,Converted
+L0133,"Lead 133",2026-04-13,Website,Asha,Converted
+L0134,"Lead 134",2025-09-04,Referral,Vikram,Converted
+L0135,"Lead 135",2026-09-06,"Cold Call",Rahul,Lost
+L0136,"Lead 136",2026-06-08,Referral,Meera,Converted
+L0137,"Lead 137",2025-10-30,Referral,Vikram,New
+L0138,"Lead 138",2026-01-31,"Cold Call",Meera,New
+L0139,"Lead 139",2026-08-05,"Cold Call",Meera,Converted
+L0140,"Lead 140",2026-05-14,"Cold Call",Rahul,New
+L0141,"Lead 141",2026-08-31,Website,Sara,Converted
+L0142,"Lead 142",2025-11-03,"Cold Call",Vikram,New
+L0143,"Lead 143",2026-07-16,Event,Meera,Lost
+L0144,"Lead 144",2025-10-02,"Cold Call",Asha,Converted
+L0145,"Lead 145",2026-11-09,LinkedIn,Asha,New
+L0146,"Lead 146",2025-11-12,Event,Rahul,Converted
+L0147,"Lead 147",2026-11-29,"Cold Call",Meera,New
+L0148,"Lead 148",2026-01-23,"Cold Call",Asha,Converted
+L0149,"Lead 149",2026-08-01,Referral,Rahul,Converted
+L0150,"Lead 150",2026-05-17,LinkedIn,Sara,Lost
+L0013,"Lead 13",2026-10-29,Referral,Sara,New
