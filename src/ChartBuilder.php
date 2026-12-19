@@ -4,7 +4,7 @@ namespace App;
 /** Module 5: turns a query result into a Chart.js config. */
 class ChartBuilder
 {
-    private const PALETTE = ['#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac'];
+    private const PALETTE = ['#7C5CFC', '#22D3EE', '#22C55E', '#F59E0B', '#EF4444', '#A78BFA', '#67E8F9', '#86EFAC', '#FCD34D', '#94A3B8'];
 
     public static function build(array $plan, array $result): ?array
     {

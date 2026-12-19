@@ -1,6 +1,13 @@
 const $ = (id) => document.getElementById(id);
 const messages = $('messages');
 
+if (typeof Chart !== 'undefined') {
+  Chart.defaults.color = '#94A3B8';
+  Chart.defaults.borderColor = '#293650';
+  Chart.defaults.font.family = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
+  Chart.defaults.elements.arc.borderColor = '#1B2740';
+}
+
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
