@@ -230,18 +230,60 @@ class Ingest
         return $out;
     }
 
-    // ---- storage of the dataset between requests (one file per session) ----
+     // ---- storage of the dataset between requests (one file per session) ----
     public static function save(string $sid, array $ds): void
-    {
-        if (!is_dir(STORAGE_DIR)) mkdir(STORAGE_DIR, 0775, true);
-        $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
-        file_put_contents(STORAGE_DIR . "/$safeSid.json", json_encode($ds, JSON_UNESCAPED_UNICODE));
+{
+    if (!is_dir(STORAGE_DIR)) {
+        if (!mkdir(STORAGE_DIR, 0775, true) && !is_dir(STORAGE_DIR)) {
+            throw new \RuntimeException(
+                'Cannot create storage directory. Check hosting permissions.'
+            );
+        }
     }
 
-    public static function restore(string $sid): ?array
-    {
-        $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
-        $f = STORAGE_DIR . "/$safeSid.json";
-        return file_exists($f) ? json_decode(file_get_contents($f), true) : null;
+    if (!is_writable(STORAGE_DIR)) {
+        throw new \RuntimeException(
+            'Storage directory is not writable. Check hosting permissions.'
+        );
     }
+
+    $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
+    $file = STORAGE_DIR . '/' . $safeSid . '.json';
+
+    $json = json_encode($ds, JSON_UNESCAPED_UNICODE);
+
+    if ($json === false) {
+        throw new \RuntimeException('Could not encode dataset as JSON.');
+    }
+
+    if (file_put_contents($file, $json, LOCK_EX) === false) {
+        throw new \RuntimeException(
+            'Could not save dataset. Check storage directory permissions.'
+        );
+    }
+}
+
+public static function restore(string $sid): ?array
+{
+    $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
+    $file = STORAGE_DIR . '/' . $safeSid . '.json';
+
+    if (!is_file($file) || !is_readable($file)) {
+        return null;
+    }
+
+    $json = file_get_contents($file);
+
+    if ($json === false || $json === '') {
+        return null;
+    }
+
+    $ds = json_decode($json, true);
+
+    if (!is_array($ds) || !isset($ds['columns'], $ds['rows'], $ds['types'])) {
+        throw new \RuntimeException('Saved dataset is invalid or corrupted.');
+    }
+
+    return $ds;
+}
 }

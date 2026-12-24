@@ -1,6 +1,7 @@
+
 {
     "name": "yourname/ai-report-analyser",
-    "description": "AI-based report analyser chatbot (Excel/CSV + Ollama) in PHP",
+    "description": "AI-based report analyser chatbot (Excel/CSV + Gemini) in PHP",
     "type": "project",
     "require": {
         "php": ">=8.1",
