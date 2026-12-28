@@ -2,8 +2,8 @@
 namespace App;
 
 /**
- * Module 1: read CSV / Excel, clean it, detect column types.
- * Returns a "dataset": ['columns'=>[], 'types'=>[col=>type], 'rows'=>[[col=>val]], 'info'=>[]]
+ * Module 1: read CSV, Excel, PDF, and PowerPoint files, clean/extract content,
+ * detect types / OCR images, and persist per-session datasets and assets.
  */
 class Ingest
 {
@@ -14,15 +14,220 @@ class Ingest
         'd-M-Y', 'd M Y', 'M d, Y', 'd-M-y', 'd/m/y', 'm/d/y',
     ];
 
-    public static function load(string $path, string $ext): array
+    public static function load(string $path, string $ext, ?string $sid = null): array
     {
         $ext = strtolower($ext);
-        $raw = match ($ext) {
-            'csv'        => self::readCsv($path),
-            'xlsx', 'xls' => self::readExcel($path),
-            default      => throw new \RuntimeException("Unsupported file type: .$ext"),
-        };
-        return self::clean($raw);
+
+        if (in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
+            $raw = match ($ext) {
+                'csv'         => self::readCsv($path),
+                'xlsx', 'xls' => self::readExcel($path),
+            };
+            $ds = self::clean($raw);
+            $ds['dataset_type'] = 'tabular';
+            $ds['doc_type'] = $ext === 'csv' ? 'csv' : 'excel';
+            return $ds;
+        }
+
+        if ($ext === 'pdf') {
+            return self::loadPdf($path, $sid);
+        }
+
+        if (in_array($ext, ['pptx', 'ppt'], true)) {
+            return self::loadPowerPoint($path, $ext, $sid);
+        }
+
+        if (in_array($ext, ['docx', 'doc', 'odt', 'rtf', 'txt', 'md'], true)) {
+            return self::loadDocument($path, $ext, $sid);
+        }
+
+        throw new \RuntimeException("Unsupported file type: .$ext");
+    }
+
+    private static function loadPdf(string $path, ?string $sid): array
+    {
+        $assetDir = self::prepareSessionAssetsDir($sid);
+        $maxRender = defined('MAX_PDF_RENDER_PAGES') ? MAX_PDF_RENDER_PAGES : 12;
+        $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
+
+        $pdfData = PdfReader::extract($path);
+
+        // Save a copy of the source PDF so Gemini multimodal can also inspect vector diagrams natively
+        $savedPdf = null;
+        $pdfDest = $assetDir . DIRECTORY_SEPARATOR . 'source.pdf';
+        if (@copy($path, $pdfDest)) {
+            $savedPdf = $pdfDest;
+        }
+
+        $images = PdfImageExtractor::extract($path, $assetDir, $maxRender);
+        if (!empty($images)) {
+            $images = OCRProcessor::processImages($images, $maxOcr);
+        }
+
+        $ocrCombined = [];
+        $ocrEngine = 'none';
+        $ocrCount = 0;
+        foreach ($images as $img) {
+            if (!empty($img['ocr_text'])) {
+                $ocrCount++;
+                $ocrEngine = $img['ocr_engine'] ?? $ocrEngine;
+                $ocrCombined[] = "[Image on Page {$img['page']} ({$img['filename']})]\n" . $img['ocr_text'];
+            }
+        }
+
+        $wordCount = str_word_count(strip_tags($pdfData['full_text'] . "\n" . implode("\n", $ocrCombined)));
+
+        return [
+            'dataset_type' => 'document',
+            'doc_type'     => 'pdf',
+            'columns'      => [],
+            'types'        => [],
+            'rows'         => [],
+            'pages'        => $pdfData['pages'],
+            'full_text'    => $pdfData['full_text'],
+            'metadata'     => $pdfData['metadata'],
+            'is_scanned'   => $pdfData['is_scanned_likely'],
+            'images'       => $images,
+            'ocr_text'     => implode("\n\n", $ocrCombined),
+            'source_file'  => $savedPdf,
+            'tables'       => [],
+            'charts_data'  => [],
+            'info'         => [
+                'doc_type'       => 'pdf',
+                'pages'          => $pdfData['page_count'],
+                'images_count'   => count($images),
+                'ocr_count'      => $ocrCount,
+                'ocr_engine'     => $ocrEngine,
+                'word_count'     => $wordCount,
+                'is_scanned'     => $pdfData['is_scanned_likely'],
+                'has_source_pdf' => $savedPdf !== null,
+            ],
+        ];
+    }
+
+    private static function loadPowerPoint(string $path, string $ext, ?string $sid): array
+    {
+        $assetDir = self::prepareSessionAssetsDir($sid);
+        $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
+
+        $ppt = PptxReader::extract($path, $ext, $assetDir);
+        $images = $ppt['images'];
+        if (!empty($images)) {
+            $images = OCRProcessor::processImages($images, $maxOcr);
+        }
+
+        $ocrCombined = [];
+        $ocrEngine = 'none';
+        $ocrCount = 0;
+        foreach ($images as $img) {
+            if (!empty($img['ocr_text'])) {
+                $ocrCount++;
+                $ocrEngine = $img['ocr_engine'] ?? $ocrEngine;
+                $ocrCombined[] = "[Image on Slide {$img['page']} ({$img['filename']})]\n" . $img['ocr_text'];
+            }
+        }
+
+        $wordCount = str_word_count(strip_tags($ppt['full_text'] . "\n" . implode("\n", $ocrCombined)));
+
+        // If the deck contains a clean table, expose first table for optional structured preview
+        $firstTable = $ppt['tables'][0] ?? null;
+
+        return [
+            'dataset_type' => 'document',
+            'doc_type'     => 'powerpoint',
+            'columns'      => $firstTable ? $firstTable['columns'] : [],
+            'types'        => [],
+            'rows'         => $firstTable ? $firstTable['rows'] : [],
+            'slides'       => $ppt['slides'],
+            'full_text'    => $ppt['full_text'],
+            'images'       => $images,
+            'ocr_text'     => implode("\n\n", $ocrCombined),
+            'source_file'  => null,
+            'tables'       => $ppt['tables'],
+            'charts_data'  => $ppt['charts'],
+            'info'         => [
+                'doc_type'     => 'powerpoint',
+                'slides'       => $ppt['slide_count'],
+                'images_count' => count($images),
+                'tables_count' => count($ppt['tables']),
+                'charts_count' => count($ppt['charts']),
+                'ocr_count'    => $ocrCount,
+                'ocr_engine'   => $ocrEngine,
+                'word_count'   => $wordCount,
+            ],
+        ];
+    }
+
+    private static function loadDocument(string $path, string $ext, ?string $sid): array
+    {
+        $assetDir = self::prepareSessionAssetsDir($sid);
+        $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
+
+        $doc = DocumentReader::extract($path, $ext, $assetDir);
+        $images = $doc['images'];
+        if (!empty($images)) {
+            $images = OCRProcessor::processImages($images, $maxOcr);
+        }
+
+        $ocrCombined = [];
+        $ocrEngine = 'none';
+        $ocrCount = 0;
+        foreach ($images as $img) {
+            if (!empty($img['ocr_text'])) {
+                $ocrCount++;
+                $ocrEngine = $img['ocr_engine'] ?? $ocrEngine;
+                $ocrCombined[] = "[Image ({$img['filename']})]\n" . $img['ocr_text'];
+            }
+        }
+
+        $wordCount = str_word_count(strip_tags($doc['full_text'] . "\n" . implode("\n", $ocrCombined)));
+        $firstTable = $doc['tables'][0] ?? null;
+
+        return [
+            'dataset_type' => 'document',
+            'doc_type'     => $doc['doc_format'],
+            'columns'      => $firstTable ? $firstTable['columns'] : [],
+            'types'        => [],
+            'rows'         => $firstTable ? $firstTable['rows'] : [],
+            'sections'     => $doc['sections'],
+            'full_text'    => $doc['full_text'],
+            'images'       => $images,
+            'ocr_text'     => implode("\n\n", $ocrCombined),
+            'source_file'  => null,
+            'tables'       => $doc['tables'],
+            'charts_data'  => [],
+            'info'         => [
+                'doc_type'     => $doc['doc_format'],
+                'sections'     => $doc['section_count'],
+                'images_count' => count($images),
+                'tables_count' => count($doc['tables']),
+                'ocr_count'    => $ocrCount,
+                'ocr_engine'   => $ocrEngine,
+                'word_count'   => $wordCount,
+            ],
+        ];
+    }
+
+    public static function sessionAssetsDir(?string $sid): string
+    {
+        $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$sid) ?: 'default';
+        return STORAGE_DIR . DIRECTORY_SEPARATOR . 'sessions' . DIRECTORY_SEPARATOR . $safeSid;
+    }
+
+    private static function prepareSessionAssetsDir(?string $sid): string
+    {
+        $dir = self::sessionAssetsDir($sid);
+        if (is_dir($dir)) {
+            $files = glob($dir . DIRECTORY_SEPARATOR . '*') ?: [];
+            foreach ($files as $f) {
+                if (is_file($f)) {
+                    @unlink($f);
+                }
+            }
+        } else {
+            @mkdir($dir, 0775, true);
+        }
+        return $dir;
     }
 
     private static function readCsv(string $path): array
@@ -162,11 +367,11 @@ class Ingest
             'types'   => $types,
             'rows'    => $unique,
             'info'    => [
-                'rows'               => count($unique),
-                'columns'            => count($headers),
-                'duplicates_removed' => $dups,
-                'missing_cells'      => $missing,
-                'blank_rows_removed' => $blankRows,
+                'rows'                 => count($unique),
+                'columns'              => count($headers),
+                'duplicates_removed'   => $dups,
+                'missing_cells'        => $missing,
+                'blank_rows_removed'   => $blankRows,
                 'type_inconsistencies' => $inconsistencies,
             ],
         ];
@@ -230,60 +435,60 @@ class Ingest
         return $out;
     }
 
-     // ---- storage of the dataset between requests (one file per session) ----
+    // ---- storage of the dataset between requests (one file per session) ----
     public static function save(string $sid, array $ds): void
-{
-    if (!is_dir(STORAGE_DIR)) {
-        if (!mkdir(STORAGE_DIR, 0775, true) && !is_dir(STORAGE_DIR)) {
+    {
+        if (!is_dir(STORAGE_DIR)) {
+            if (!mkdir(STORAGE_DIR, 0775, true) && !is_dir(STORAGE_DIR)) {
+                throw new \RuntimeException(
+                    'Cannot create storage directory. Check hosting permissions.'
+                );
+            }
+        }
+
+        if (!is_writable(STORAGE_DIR)) {
             throw new \RuntimeException(
-                'Cannot create storage directory. Check hosting permissions.'
+                'Storage directory is not writable. Check hosting permissions.'
+            );
+        }
+
+        $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
+        $file = STORAGE_DIR . '/' . $safeSid . '.json';
+
+        $json = json_encode($ds, JSON_UNESCAPED_UNICODE);
+
+        if ($json === false) {
+            throw new \RuntimeException('Could not encode dataset as JSON.');
+        }
+
+        if (file_put_contents($file, $json, LOCK_EX) === false) {
+            throw new \RuntimeException(
+                'Could not save dataset. Check storage directory permissions.'
             );
         }
     }
 
-    if (!is_writable(STORAGE_DIR)) {
-        throw new \RuntimeException(
-            'Storage directory is not writable. Check hosting permissions.'
-        );
+    public static function restore(string $sid): ?array
+    {
+        $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
+        $file = STORAGE_DIR . '/' . $safeSid . '.json';
+
+        if (!is_file($file) || !is_readable($file)) {
+            return null;
+        }
+
+        $json = file_get_contents($file);
+
+        if ($json === false || $json === '') {
+            return null;
+        }
+
+        $ds = json_decode($json, true);
+
+        if (!is_array($ds) || (!isset($ds['columns'], $ds['rows'], $ds['types']) && !isset($ds['dataset_type']))) {
+            throw new \RuntimeException('Saved dataset is invalid or corrupted.');
+        }
+
+        return $ds;
     }
-
-    $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
-    $file = STORAGE_DIR . '/' . $safeSid . '.json';
-
-    $json = json_encode($ds, JSON_UNESCAPED_UNICODE);
-
-    if ($json === false) {
-        throw new \RuntimeException('Could not encode dataset as JSON.');
-    }
-
-    if (file_put_contents($file, $json, LOCK_EX) === false) {
-        throw new \RuntimeException(
-            'Could not save dataset. Check storage directory permissions.'
-        );
-    }
-}
-
-public static function restore(string $sid): ?array
-{
-    $safeSid = preg_replace('/[^a-zA-Z0-9_-]/', '', $sid) ?: 'default';
-    $file = STORAGE_DIR . '/' . $safeSid . '.json';
-
-    if (!is_file($file) || !is_readable($file)) {
-        return null;
-    }
-
-    $json = file_get_contents($file);
-
-    if ($json === false || $json === '') {
-        return null;
-    }
-
-    $ds = json_decode($json, true);
-
-    if (!is_array($ds) || !isset($ds['columns'], $ds['rows'], $ds['types'])) {
-        throw new \RuntimeException('Saved dataset is invalid or corrupted.');
-    }
-
-    return $ds;
-}
 }

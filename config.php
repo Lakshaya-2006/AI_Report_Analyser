@@ -25,7 +25,7 @@ define('GEMINI_API_KEY', $_ENV['GEMINI_API_KEY'] ?? '');
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_TIMEOUT = 120;
-const GEMINI_NUM_PREDICT = 900;
+const GEMINI_NUM_PREDICT = 2048;
 
 const USE_LLM_EXPLANATION = false;
 
@@ -35,8 +35,13 @@ const USE_LLM_EXPLANATION = false;
 
 const DEBUG = true;
 
-const MAX_UPLOAD_MB = 10;
+const MAX_UPLOAD_MB = 15;
 const MAX_TABLE_ROWS = 200;
+
+const MAX_PDF_RENDER_PAGES = 12;
+const MAX_OCR_IMAGES = 6;
+const MAX_MULTIMODAL_FILES = 6;
+const MAX_MULTIMODAL_BYTES = 15 * 1024 * 1024;
 
 const STORAGE_DIR = __DIR__ . '/storage';
 const UPLOAD_DIR = __DIR__ . '/uploads';

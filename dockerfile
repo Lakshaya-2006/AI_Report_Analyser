@@ -1,12 +1,17 @@
 FROM php:8.2-apache
 
-# Install PHP extensions
+# Install PHP extensions and document/OCR utilities
 RUN apt-get update && apt-get install -y \
     libzip-dev \
+    libpng-dev \
+    libjpeg-dev \
+    libfreetype6-dev \
+    poppler-utils \
+    tesseract-ocr \
     unzip \
     git \
-    && docker-php-ext-install zip \
-    && docker-php-ext-install mysqli \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install gd zip mysqli \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 

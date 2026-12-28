@@ -2,10 +2,10 @@
 
 require_once __DIR__ . '/config.php';
 
-use App\OllamaClient;
+use App\GeminiClient;
 
 try {
-    $response = OllamaClient::chat([
+    $response = GeminiClient::chat([
         [
             'role' => 'user',
             'content' => 'Say hello in one short sentence.'

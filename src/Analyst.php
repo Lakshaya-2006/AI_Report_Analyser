@@ -1,15 +1,44 @@
 <?php
 namespace App;
 
-/** Orchestrates: question -> LLM query plan -> QueryEngine -> insights/chart -> explanation. */
+/**
+ * Orchestrates Q&A:
+ * - For tabular datasets (CSV/Excel): question -> Gemini query plan -> QueryEngine -> insights/chart -> explanation.
+ * - For document datasets (PDF/PowerPoint): extracted text + OCR + images/diagrams/PDF -> GeminiClient multimodal -> structured report.
+ */
 class Analyst
 {
+    private const CHART_PALETTE = ['#7C5CFC', '#22D3EE', '#22C55E', '#F59E0B', '#EF4444', '#A78BFA', '#67E8F9', '#86EFAC', '#FCD34D', '#94A3B8'];
+
     /** @var callable|null  fn(array $messages, bool $json): string  (override for tests) */
     public static $llm = null;
 
+    /** @var callable|null  fn(string $prompt, array $media, array $history, string $sys, bool $json): string (override for tests) */
+    public static $multimodalLlm = null;
+
     private static function llm(array $messages, bool $json = true): string
     {
-        return self::$llm ? (self::$llm)($messages, $json) : OllamaClient::chat($messages, $json);
+        return self::$llm ? (self::$llm)($messages, $json) : GeminiClient::chat($messages, $json);
+    }
+
+    private static function multimodal(
+        string $prompt,
+        array $mediaFiles,
+        array $history,
+        string $systemInstruction,
+        bool $json
+    ): string {
+        if (self::$multimodalLlm) {
+            return (self::$multimodalLlm)($prompt, $mediaFiles, $history, $systemInstruction, $json);
+        }
+        return GeminiClient::analyzeWithMedia(
+            $prompt,
+            $mediaFiles,
+            $history,
+            $systemInstruction,
+            $json,
+            ['maxOutputTokens' => 2400]
+        );
     }
 
     public static function systemPrompt(array $ds): string
@@ -67,17 +96,21 @@ PROMPT;
     }
 
     /**
-     * @param array $history  previous turns: [['q'=>..., 'plan'=>[...]], ...]
+     * @param array $history  previous turns: [['q'=>..., 'plan'=>[...], 'a'=>...], ...]
      * @return array response for the browser
      */
     public static function answer(array $ds, string $question, array $history = []): array
     {
+        if (($ds['dataset_type'] ?? 'tabular') === 'document') {
+            return self::answerDocument($ds, $question, $history);
+        }
+
         $engine = new QueryEngine($ds);
 
         $messages = [['role' => 'system', 'content' => self::systemPrompt($ds)]];
         foreach (array_slice($history, -4) as $h) {
             $messages[] = ['role' => 'user', 'content' => $h['q']];
-            $messages[] = ['role' => 'assistant', 'content' => json_encode($h['plan'])];
+            $messages[] = ['role' => 'assistant', 'content' => json_encode($h['plan'] ?? '')];
         }
         $messages[] = ['role' => 'user', 'content' => $question];
 
@@ -85,7 +118,7 @@ PROMPT;
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $text = self::llm($messages);
             $raw .= ($raw ? "\n---\n" : '') . $text;
-            $plan = OllamaClient::parseJson($text);
+            $plan = GeminiClient::parseJson($text);
             if ($plan === null) {
                 $lastError = 'Your reply was not valid JSON. Return ONLY the JSON object.';
             } else {
@@ -164,6 +197,219 @@ PROMPT;
             'chart'    => $primary['chart'],
             'sections' => count($publicSections) > 1 ? $publicSections : [],
             'plan'     => $plan,
+        ];
+    }
+
+    /**
+     * Multimodal Q&A for PDF and PowerPoint reports, including diagrams, charts, and OCR text.
+     */
+    private static function answerDocument(array $ds, string $question, array $history = []): array
+    {
+        $docType = $ds['doc_type'] ?? 'pdf';
+        $textBody = trim((string)($ds['full_text'] ?? ''));
+        if (mb_strlen($textBody) > 28000) {
+            $textBody = mb_substr($textBody, 0, 28000) . "\n...[truncated for length]...";
+        }
+
+        $ocrText = trim((string)($ds['ocr_text'] ?? ''));
+        if (mb_strlen($ocrText) > 10000) {
+            $ocrText = mb_substr($ocrText, 0, 10000) . "\n...[OCR truncated]...";
+        }
+
+        $tablesContext = '';
+        if (!empty($ds['tables'])) {
+            $tablesContext = json_encode(array_slice($ds['tables'], 0, 6), JSON_UNESCAPED_UNICODE);
+        }
+
+        $mediaFiles = [];
+        $maxFiles = defined('MAX_MULTIMODAL_FILES') ? MAX_MULTIMODAL_FILES : 6;
+
+        // For PDFs, attach the source PDF (so vector diagrams/charts are natively visible) + extracted images
+        if ($docType === 'pdf' && !empty($ds['source_file']) && is_file($ds['source_file'])) {
+            $mediaFiles[] = [
+                'path'  => $ds['source_file'],
+                'label' => 'Original PDF document (use this to inspect all pages, vector diagrams, charts, tables, and visual layouts):',
+            ];
+        }
+
+        foreach (array_slice($ds['images'] ?? [], 0, $maxFiles) as $img) {
+            $p = $img['path'] ?? '';
+            if ($p !== '' && is_file($p)) {
+                $unit = match ($docType) {
+                    'powerpoint' => 'Slide',
+                    'pdf'        => 'Page',
+                    default      => 'Section',
+                };
+                $mediaFiles[] = [
+                    'path'  => $p,
+                    'label' => "Extracted image ({$img['filename']}) from {$unit} {$img['page']}:",
+                ];
+            }
+        }
+
+        $imageManifest = array_map(fn($i) => [
+            'filename' => $i['filename'] ?? '',
+            'page'     => $i['page'] ?? 1,
+            'size'     => ($i['width'] ?? 0) . 'x' . ($i['height'] ?? 0),
+            'ocr_text' => mb_substr((string)($i['ocr_text'] ?? ''), 0, 400),
+        ], array_slice($ds['images'] ?? [], 0, 12));
+
+        $sysPrompt = <<<SYS
+You are an expert AI document, data, and visual diagram analyst.
+The user uploaded a {$docType} report. You have the extracted text, OCR text from images, and attached visual files (PDF pages and/or extracted images/diagrams).
+Carefully inspect EVERY attached diagram, chart, flowchart, architecture figure, table, and image when answering.
+
+Return ONLY a valid JSON object with this exact structure:
+{
+  "answer": "Clear, thorough answer to the user's question referencing specific pages/slides, numbers, and diagram details.",
+  "kpis": [ {"label": "Metric name", "value": "Formatted value"} ],
+  "insights": ["Key finding or diagram insight 1", "Key finding 2"],
+  "visual_findings": [
+    {"title": "Diagram/Chart/Image title", "location": "Page 2 / Slide 3", "type": "diagram|chart|flowchart|table|image", "filename": "optional matching filename", "summary": "Detailed explanation of components, flow, axes, values, or meaning"}
+  ],
+  "table": null,
+  "chart": null
+}
+
+Rules:
+- Populate "visual_findings" whenever the document contains diagrams, charts, figures, or images relevant to the question (or when asked to summarize/analyse diagrams). Leave [] if none.
+- Populate "kpis" with up to 6 key numeric or structural facts when appropriate, else [].
+- Populate "table" as {"columns": [...], "rows": [{col: val, ...}]} ONLY if structured tabular data answers the question or summarizes figures/charts cleanly; else null.
+- Populate "chart" as {"type": "bar|line|pie|doughnut", "title": "...", "labels": [...], "datasets": [{"label": "...", "data": [numbers]}]} ONLY if quantitative data from the report/charts can be plotted meaningfully or if the user asks for a chart; else null.
+- Never invent numbers or text not present in the document or attached visuals.
+SYS;
+
+        $promptParts = [
+            "DOCUMENT INFO: " . json_encode($ds['info'] ?? [], JSON_UNESCAPED_UNICODE),
+            "EXTRACTED DOCUMENT TEXT:\n" . ($textBody !== '' ? $textBody : '(No selectable text extracted — rely on attached PDF/images and OCR.)'),
+        ];
+        if ($ocrText !== '') {
+            $promptParts[] = "OCR TEXT FROM IMAGES:\n" . $ocrText;
+        }
+        if ($tablesContext !== '') {
+            $promptParts[] = "EXTRACTED TABLES:\n" . $tablesContext;
+        }
+        if (!empty($imageManifest)) {
+            $promptParts[] = "IMAGE MANIFEST:\n" . json_encode($imageManifest, JSON_UNESCAPED_UNICODE);
+        }
+        $promptParts[] = "USER QUESTION: " . $question;
+
+        $raw = self::multimodal(
+            implode("\n\n", $promptParts),
+            $mediaFiles,
+            $history,
+            $sysPrompt,
+            true
+        );
+
+        $parsed = GeminiClient::parseJson($raw);
+        if (!is_array($parsed) || !isset($parsed['answer'])) {
+            return [
+                'ok'              => true,
+                'answer'          => trim($raw),
+                'kpis'            => [],
+                'insights'        => [],
+                'visual_findings' => [],
+                'table'           => null,
+                'chart'           => null,
+                'sections'        => [],
+                'plan'            => ['intent' => 'document', 'summary' => mb_substr(trim($raw), 0, 240)],
+            ];
+        }
+
+        $table = null;
+        if (!empty($parsed['table']) && is_array($parsed['table']) && !empty($parsed['table']['columns']) && is_array($parsed['table']['rows'] ?? null)) {
+            $cols = array_values(array_map('strval', $parsed['table']['columns']));
+            $rows = array_slice($parsed['table']['rows'], 0, MAX_TABLE_ROWS);
+            $table = [
+                'columns' => $cols,
+                'rows'    => $rows,
+                'total'   => count($parsed['table']['rows']),
+            ];
+        }
+
+        $chart = self::normalizeDocumentChart($parsed['chart'] ?? null);
+
+        $visualFindings = [];
+        if (!empty($parsed['visual_findings']) && is_array($parsed['visual_findings'])) {
+            foreach ($parsed['visual_findings'] as $vf) {
+                if (!is_array($vf)) {
+                    continue;
+                }
+                $visualFindings[] = [
+                    'title'    => (string)($vf['title'] ?? 'Visual / Diagram'),
+                    'location' => (string)($vf['location'] ?? ''),
+                    'type'     => (string)($vf['type'] ?? 'diagram'),
+                    'filename' => (string)($vf['filename'] ?? ''),
+                    'summary'  => (string)($vf['summary'] ?? ''),
+                ];
+            }
+        }
+
+        return [
+            'ok'              => true,
+            'answer'          => (string)$parsed['answer'],
+            'kpis'            => is_array($parsed['kpis'] ?? null) ? array_slice($parsed['kpis'], 0, 6) : [],
+            'insights'        => is_array($parsed['insights'] ?? null) ? array_values(array_map('strval', $parsed['insights'])) : [],
+            'visual_findings' => $visualFindings,
+            'table'           => $table,
+            'chart'           => $chart,
+            'sections'        => [],
+            'plan'            => ['intent' => 'document', 'summary' => mb_substr((string)$parsed['answer'], 0, 240)],
+        ];
+    }
+
+    private static function normalizeDocumentChart($raw): ?array
+    {
+        if (!is_array($raw) || empty($raw['labels']) || empty($raw['datasets'])) {
+            return null;
+        }
+        $type = strtolower((string)($raw['type'] ?? 'bar'));
+        if ($type === 'donut') {
+            $type = 'doughnut';
+        }
+        if (!in_array($type, ['bar', 'line', 'pie', 'doughnut'], true)) {
+            $type = 'bar';
+        }
+        $isPie = in_array($type, ['pie', 'doughnut'], true);
+        $labels = array_values(array_map('strval', $raw['labels']));
+        $datasets = [];
+        foreach ($raw['datasets'] as $i => $ds) {
+            if (!is_array($ds) || !isset($ds['data']) || !is_array($ds['data'])) {
+                continue;
+            }
+            $entry = [
+                'label' => (string)($ds['label'] ?? 'Value'),
+                'data'  => array_map(fn($v) => is_numeric($v) ? (float)$v : 0, $ds['data']),
+            ];
+            if ($isPie) {
+                $entry['backgroundColor'] = array_map(
+                    fn($k) => self::CHART_PALETTE[$k % count(self::CHART_PALETTE)],
+                    array_keys($labels)
+                );
+            } else {
+                $color = self::CHART_PALETTE[$i % count(self::CHART_PALETTE)];
+                $entry['backgroundColor'] = ($type === 'line') ? $color . '55' : $color;
+                $entry['borderColor'] = $color;
+                if ($type === 'line') {
+                    $entry['tension'] = 0.25;
+                }
+            }
+            $datasets[] = $entry;
+        }
+        if (empty($datasets)) {
+            return null;
+        }
+
+        return [
+            'type'    => $type,
+            'data'    => ['labels' => $labels, 'datasets' => $datasets],
+            'options' => [
+                'responsive' => true,
+                'plugins'    => [
+                    'title' => ['display' => !empty($raw['title']), 'text' => (string)($raw['title'] ?? '')],
+                ],
+            ],
         ];
     }
 

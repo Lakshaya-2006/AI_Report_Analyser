@@ -14,13 +14,17 @@ try {
     if (mb_strlen($question) > 1000) throw new RuntimeException('Question too long.');
 
     $ds = Ingest::restore(session_id());
-    if (!$ds) throw new RuntimeException('Please upload an Excel or CSV file first.');
+    if (!$ds) throw new RuntimeException('Please upload a CSV, Excel, PDF, Word document, or PowerPoint file first.');
 
     $history  = $_SESSION['history'] ?? [];
     $response = Analyst::answer($ds, $question, $history);
 
     if ($response['ok']) {
-        $history[] = ['q' => $question, 'plan' => $response['plan']];
+        $history[] = [
+            'q'    => $question,
+            'plan' => $response['plan'] ?? [],
+            'a'    => $response['answer'] ?? '',
+        ];
         $_SESSION['history'] = array_slice($history, -6);
     }
     $stray = ob_get_clean();

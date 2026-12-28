@@ -1,4 +1,3 @@
-
 {
     "name": "yourname/ai-report-analyser",
     "description": "AI-based report analyser chatbot (Excel/CSV + Gemini) in PHP",
@@ -9,7 +8,11 @@
         "ext-json": "*",
         "ext-mbstring": "*",
         "phpoffice/phpspreadsheet": "^2.0",
-        "vlucas/phpdotenv": "^5.8"
+        "vlucas/phpdotenv": "^5.8",
+        "smalot/pdfparser": "^2.15",
+        "phpoffice/phppresentation": "^1.2",
+        "thiagoalessio/tesseract_ocr": "^2.13",
+        "phpoffice/phpword": "^1.4"
     },
     "autoload": {
         "psr-4": {
