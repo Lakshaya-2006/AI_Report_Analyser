@@ -41,11 +41,16 @@ class Ingest
             return self::loadDocument($path, $ext, $sid);
         }
 
+        if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'img'], true)) {
+            return self::loadImage($path, $ext, $sid);
+        }
+
         throw new \RuntimeException("Unsupported file type: .$ext");
     }
 
     private static function loadPdf(string $path, ?string $sid): array
     {
+        $ext = strtolower($ext);
         $assetDir = self::prepareSessionAssetsDir($sid);
         $maxRender = defined('MAX_PDF_RENDER_PAGES') ? MAX_PDF_RENDER_PAGES : 12;
         $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
@@ -105,8 +110,75 @@ class Ingest
         ];
     }
 
+    private static function loadImage(string $path, string $ext, ?string $sid): array
+    {
+        $assetDir = self::prepareSessionAssetsDir($sid);
+        $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
+
+        $filename = 'uploaded_image.' . $ext;
+        $dest = $assetDir . DIRECTORY_SEPARATOR . $filename;
+        if (!@copy($path, $dest)) {
+            throw new \RuntimeException('Unable to store uploaded image.');
+        }
+
+        $width = 0;
+        $height = 0;
+        $sizeInfo = @getimagesize($dest);
+        if (is_array($sizeInfo)) {
+            $width = (int)($sizeInfo[0] ?? 0);
+            $height = (int)($sizeInfo[1] ?? 0);
+        }
+
+        $images = [[
+            'filename' => $filename,
+            'path'     => $dest,
+            'page'     => 1,
+            'width'    => $width,
+            'height'   => $height,
+            'source'   => 'uploaded_image',
+        ]];
+
+        $images = OCRProcessor::processImages($images, $maxOcr);
+
+        $ocrText = trim((string)($images[0]['ocr_text'] ?? ''));
+        $ocrEngine = $images[0]['ocr_engine'] ?? 'none';
+        $ocrCount = $ocrText !== '' ? 1 : 0;
+        $wordCount = $ocrText !== '' ? str_word_count(strip_tags($ocrText)) : 0;
+
+        return [
+            'dataset_type' => 'document',
+            'doc_type'     => 'image',
+            'columns'      => [],
+            'types'        => [],
+            'rows'         => [],
+            'sections'     => [[
+                'section' => 1,
+                'title'   => 'Uploaded Image',
+                'text'    => $ocrText,
+            ]],
+            'full_text'    => $ocrText,
+            'metadata'     => ['width' => $width, 'height' => $height, 'format' => $ext],
+            'is_scanned'   => true,
+            'images'       => $images,
+            'ocr_text'     => $ocrText,
+            'source_file'  => $dest,
+            'tables'       => [],
+            'charts_data'  => [],
+            'info'         => [
+                'doc_type'     => 'image',
+                'sections'     => 1,
+                'images_count' => 1,
+                'ocr_count'    => $ocrCount,
+                'ocr_engine'   => $ocrEngine,
+                'word_count'   => $wordCount,
+                'tables_count' => 0,
+            ],
+        ];
+    }
+
     private static function loadPowerPoint(string $path, string $ext, ?string $sid): array
     {
+        $ext = strtolower($ext);
         $assetDir = self::prepareSessionAssetsDir($sid);
         $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
 
@@ -160,6 +232,7 @@ class Ingest
 
     private static function loadDocument(string $path, string $ext, ?string $sid): array
     {
+        $ext = strtolower($ext);
         $assetDir = self::prepareSessionAssetsDir($sid);
         $maxOcr = defined('MAX_OCR_IMAGES') ? MAX_OCR_IMAGES : 6;
 

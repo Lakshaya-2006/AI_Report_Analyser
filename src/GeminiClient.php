@@ -61,16 +61,7 @@ class GeminiClient
         return self::sendGenerateContent($contents, $systemInstructions, $json, $options);
     }
 
-    /**
-     * Send images and/or PDF documents along with a question and optional chat history to Gemini.
-     *
-     * @param string   $prompt            The user question or analysis prompt
-     * @param string[] $mediaPaths        File paths to images (.png/.jpg/.webp/.gif) or .pdf files
-     * @param array    $history           Previous conversation turns [['q'=>..., 'a'=>...], ...]
-     * @param string   $systemInstruction Optional system instruction
-     * @param bool     $json              Whether to request application/json output
-     * @param array    $options           Optional overrides: model, temperature, maxOutputTokens
-     */
+    
     public static function analyzeWithMedia(
         string $prompt,
         array $mediaPaths = [],

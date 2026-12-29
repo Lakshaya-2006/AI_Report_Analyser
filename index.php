@@ -130,11 +130,14 @@
             <span class="fmt-pill">DOCX</span>
             <span class="fmt-pill">PPTX</span>
             <span class="fmt-pill">TXT</span>
+            <span class="fmt-pill">PNG</span>
+            <span class="fmt-pill">JPG</span>
+            <span class="fmt-pill">IMG</span>
           </div>
         </div>
       </div>
       <form id="uploadForm" class="welcome-right">
-        <input type="file" id="file" accept=".csv,.xlsx,.xls,.pdf,.pptx,.ppt,.docx,.doc,.odt,.rtf,.txt,.md" hidden>
+        <input type="file" id="file" accept=".csv,.xlsx,.xls,.pdf,.pptx,.ppt,.docx,.doc,.odt,.rtf,.txt,.md,.png,.jpg,.jpeg,.webp,.gif,.bmp,.img,image/*" hidden>
         <button type="button" id="uploadTriggerBtn" class="btn-primary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           <span>Upload Dataset / Doc</span>

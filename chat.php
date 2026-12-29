@@ -14,7 +14,7 @@ try {
     if (mb_strlen($question) > 1000) throw new RuntimeException('Question too long.');
 
     $ds = Ingest::restore(session_id());
-    if (!$ds) throw new RuntimeException('Please upload a CSV, Excel, PDF, Word document, or PowerPoint file first.');
+    if (!$ds) throw new RuntimeException('Please upload a CSV, Excel, PDF, Word document, PowerPoint, or image file first.');
 
     $history  = $_SESSION['history'] ?? [];
     $response = Analyst::answer($ds, $question, $history);

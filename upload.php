@@ -35,10 +35,10 @@ try {
         pathinfo($f['name'], PATHINFO_EXTENSION)
     );
 
-    $allowed = ['csv', 'xlsx', 'xls', 'pdf', 'pptx', 'ppt', 'docx', 'doc', 'odt', 'rtf', 'txt', 'md'];
+    $allowed = ['csv', 'xlsx', 'xls', 'pdf', 'pptx', 'ppt', 'docx', 'doc', 'odt', 'rtf', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'img'];
     if (!in_array($ext, $allowed, true)) {
         throw new RuntimeException(
-            'Unsupported file format. Accepted: CSV, Excel (.xlsx/.xls), PDF (.pdf), Word/Docs (.docx/.doc/.odt/.rtf/.txt/.md), and PowerPoint (.pptx/.ppt).'
+            'Unsupported file format. Accepted: CSV, Excel (.xlsx/.xls), PDF (.pdf), Word/Docs (.docx/.doc/.odt/.rtf/.txt/.md), PowerPoint (.pptx/.ppt), and Images (.png/.jpg/.jpeg/.webp/.gif/.bmp/.img).'
         );
     }
 
@@ -99,6 +99,17 @@ try {
                     'excerpt' => mb_substr(trim((string)$s['text']), 0, 260),
                 ];
             }
+        } elseif ($docType === 'image') {
+            $imgInfo = $ds['images'][0] ?? [];
+            $dims = (!empty($imgInfo['width']) && !empty($imgInfo['height']))
+                ? "{$imgInfo['width']}×{$imgInfo['height']}px"
+                : 'Image';
+            $ocrPreview = trim((string)($ds['ocr_text'] ?? ''));
+            $outline[] = [
+                'label'   => 'Uploaded Image (' . $dims . ')',
+                'badge'   => 'IMAGE',
+                'excerpt' => $ocrPreview !== '' ? mb_substr($ocrPreview, 0, 260) : 'Visual image ready for Gemini Q&A.',
+            ];
         } else {
             foreach (array_slice($ds['sections'] ?? [], 0, 16) as $sec) {
                 $outline[] = [
@@ -116,7 +127,7 @@ try {
             'text'  => sprintf(
                 'Extracted %d %s and ~%s words (%s).',
                 $unitCount,
-                $docType === 'pdf' ? 'pages' : ($docType === 'powerpoint' ? 'slides' : 'sections'),
+                $docType === 'pdf' ? 'pages' : ($docType === 'powerpoint' ? 'slides' : ($docType === 'image' ? 'image' : 'sections')),
                 number_format((int)($ds['info']['word_count'] ?? 0)),
                 strtoupper($docType)
             ),
