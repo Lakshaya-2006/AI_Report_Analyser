@@ -169,18 +169,6 @@
       <div id="previewContent"></div>
     </section>
 
-    <!-- DEDICATED INSIGHTS VIEW CARD (SHOWN WHEN INSIGHTS TAB IS CLICKED) -->
-    <section id="insightsWorkspaceCard" class="panel-card" hidden>
-      <div class="card-head">
-        <div>
-          <h3>AI Insights Summary</h3>
-          <p class="card-sub">Key findings, trends, anomalies, and visual highlights from the active file</p>
-        </div>
-        <button type="button" id="closeInsightsCardBtn" class="btn-outline">Close</button>
-      </div>
-      <div id="insightsWorkspaceBody" class="insights-workspace-grid"></div>
-    </section>
-
     <!-- CHAT WORKSPACE CARD -->
     <section id="chat" class="panel-card chat-card">
       <div class="card-head chat-head">
@@ -251,16 +239,6 @@
           <p>Outliers, data quality checks, OCR results, and PDF diagrams are surfaced automatically.</p>
         </div>
       </div>
-    </section>
-
-    <section class="activity-block">
-      <div class="history-head">
-        <h3 class="side-heading">Conversation History</h3>
-        <button type="button" id="clearHistoryBtn" class="btn-link" hidden>Clear</button>
-      </div>
-      <ul id="recentActivity" class="activity-list">
-        <li class="activity-item empty-act"><span>No previous conversations yet</span><span class="act-status muted">Idle</span></li>
-      </ul>
     </section>
   </aside>
 </div>

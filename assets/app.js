@@ -5,10 +5,7 @@ let overviewChart = null;
 let currentImagesByFilename = {};
 let currentUploadData = null;
 let currentInsightsCards = [];
-let currentConversation = null;
-let conversationHistory = [];
 
-const HISTORY_STORAGE_KEY = 'ai_report_history_v1';
 const BOT_AVATAR_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="10" width="4" height="10" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="17" y="8" width="4" height="12" rx="1"/></svg>';
 const LIGHTBULB_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.3 1 2.3h6c0-1 .3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg>';
 
@@ -83,13 +80,7 @@ document.querySelectorAll('.nav-item[data-nav]').forEach((btn) => {
 
     const nav = btn.dataset.nav;
     if (nav === 'dashboard') {
-      $('insightsWorkspaceCard').hidden = true;
       $('top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      return;
-    }
-
-    if (nav === 'insights') {
-      showInsightsView();
       return;
     }
 
@@ -105,50 +96,12 @@ document.querySelectorAll('.nav-item[data-nav]').forEach((btn) => {
   });
 });
 
-function showInsightsView() {
-  const card = $('insightsWorkspaceCard');
-  const body = $('insightsWorkspaceBody');
-  const rightSec = $('insightsSection');
-
-  if (currentInsightsCards.length) {
-    const icons = [LIGHTBULB_SVG, '↗', '✓'];
-    const classes = ['purple', 'blue', 'green'];
-    body.innerHTML = currentInsightsCards.map((c, idx) => `
-      <div class="ai-insight-card">
-        <div class="insight-head"><span class="ins-ico ${classes[idx % 3]}">${icons[idx % 3]}</span> <strong>${esc(c.title)}</strong></div>
-        <p>${esc(c.text)}</p>
-      </div>
-    `).join('');
-  } else {
-    body.innerHTML = `
-      <div class="ai-insight-card">
-        <div class="insight-head"><span class="ins-ico purple">${LIGHTBULB_SVG}</span> <strong>No File Indexed Yet</strong></div>
-        <p>Upload a CSV, Excel, PDF, Word document, or PowerPoint file first to generate automatic AI insights, trends, and anomaly checks.</p>
-      </div>
-    `;
-  }
-
-  card.hidden = false;
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  pulseElement(card);
-  pulseElement(rightSec);
-}
-
-$('closeInsightsCardBtn')?.addEventListener('click', () => {
-  $('insightsWorkspaceCard').hidden = true;
-});
-
 function triggerFilePick() {
   $('file').value = '';
   $('file').click();
 }
 
 async function startNewAnalysis(openPicker = true) {
-  // Archive current conversation if it exists
-  if (currentConversation) {
-    await persistCurrentConversation();
-  }
-
   // Clear active charts
   if (overviewChart) {
     overviewChart.destroy();
@@ -162,7 +115,6 @@ async function startNewAnalysis(openPicker = true) {
   currentImagesByFilename = {};
   currentUploadData = null;
   currentInsightsCards = [];
-  currentConversation = null;
 
   // Reset center workspace UI
   messages.innerHTML = '';
@@ -174,7 +126,6 @@ async function startNewAnalysis(openPicker = true) {
   $('overviewChartWrap').hidden = true;
   $('previewCard').hidden = true;
   $('previewContent').innerHTML = '';
-  $('insightsWorkspaceCard').hidden = true;
 
   // Reset left sidebar
   $('fileStatusPill').classList.add('waiting');
@@ -215,7 +166,6 @@ async function startNewAnalysis(openPicker = true) {
     });
   } catch (e) {}
 
-  renderHistoryList();
   $('top')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   if (openPicker) {
@@ -329,104 +279,6 @@ function renderRightInsights(cards) {
     </div>`;
   }).join('');
 }
-
-function loadLocalHistory() {
-  try {
-    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    conversationHistory = Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    conversationHistory = [];
-  }
-}
-
-function saveLocalHistory() {
-  try {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(conversationHistory.slice(0, 20)));
-  } catch (e) {}
-}
-
-async function syncHistoryFromServer() {
-  loadLocalHistory();
-  try {
-    const res = await fetch('history.php');
-    const data = await res.json();
-    if (data.ok && Array.isArray(data.conversations) && data.conversations.length) {
-      const merged = [...data.conversations];
-      conversationHistory.forEach((loc) => {
-        if (!merged.some((m) => m.id === loc.id)) {
-          merged.push(loc);
-        }
-      });
-      conversationHistory = merged.slice(0, 20);
-      saveLocalHistory();
-    }
-  } catch (e) {}
-  renderHistoryList();
-}
-
-async function persistCurrentConversation() {
-  if (!currentConversation) return;
-  conversationHistory = [
-    currentConversation,
-    ...conversationHistory.filter((c) => c.id !== currentConversation.id),
-  ].slice(0, 20);
-  saveLocalHistory();
-  renderHistoryList();
-
-  try {
-    await fetch('history.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'save', conversation: currentConversation }),
-    });
-  } catch (e) {}
-}
-
-function renderHistoryList() {
-  const list = $('recentActivity');
-  const clearBtn = $('clearHistoryBtn');
-  if (!list) return;
-
-  if (!conversationHistory.length) {
-    list.innerHTML = '<li class="activity-item empty-act"><span>No previous conversations yet</span><span class="act-status muted">Idle</span></li>';
-    if (clearBtn) clearBtn.hidden = true;
-    return;
-  }
-
-  if (clearBtn) clearBtn.hidden = false;
-  list.innerHTML = '';
-
-  conversationHistory.slice(0, 10).forEach((conv) => {
-    const li = document.createElement('li');
-    const isActive = currentConversation && currentConversation.id === conv.id;
-    li.className = 'activity-item clickable' + (isActive ? ' active-conv' : '');
-    const count = (conv.turns || []).length;
-    const sub = `${conv.updatedAt || conv.createdAt || ''} · ${count} ${count === 1 ? 'question' : 'questions'}`;
-    li.innerHTML = `
-      <div class="act-meta">
-        <span class="act-title" title="${esc(conv.file)}">${esc(conv.file)}</span>
-        <span class="act-sub">${esc(sub)}</span>
-      </div>
-      <span class="act-status">${isActive ? 'Active' : 'Open'}</span>
-    `;
-    li.onclick = () => restoreConversation(conv);
-    list.appendChild(li);
-  });
-}
-
-$('clearHistoryBtn')?.addEventListener('click', async () => {
-  conversationHistory = [];
-  saveLocalHistory();
-  renderHistoryList();
-  try {
-    await fetch('history.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'clear' }),
-    });
-  } catch (e) {}
-});
 
 function tableHtml(columns, rows) {
   const fmt = (v) => (typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 2 }) : esc(v ?? ''));
@@ -724,53 +576,12 @@ function renderUploadedWorkspace(d) {
   return `I have indexed <strong>${esc(d.file)}</strong> (${d.info.rows.toLocaleString()} rows, ${d.info.columns} columns). Ask me to summarize performance, rank top records, or inspect trends.`;
 }
 
-function restoreConversation(conv) {
-  if (!conv || !conv.uploadData) return;
-
-  while (activeCharts.length) {
-    const ch = activeCharts.pop();
-    if (ch) ch.destroy();
-  }
-
-  currentConversation = conv;
-  messages.innerHTML = '';
-  const intro = renderUploadedWorkspace(conv.uploadData);
-  addMsg('bot', intro);
-
-  (conv.turns || []).forEach((turn) => {
-    addMsg('user', esc(turn.q));
-    const { html, chartJobs } = buildBotResponseHtml(turn.response);
-    addMsg('bot', html);
-    chartJobs.forEach((job) => {
-      const canvas = document.getElementById(job.id);
-      if (canvas) activeCharts.push(createThemedChart(canvas, job.config, true));
-    });
-  });
-
-  $('question').disabled = false;
-  $('sendBtn').disabled = false;
-  renderHistoryList();
-  $('chat')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  fetch('history.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'activate', id: conv.id }),
-  }).catch(() => {});
-}
-
 async function uploadFile(file) {
-  // Archive previous conversation and clear chat before loading the new file
-  if (currentConversation) {
-    await persistCurrentConversation();
-  }
-
   while (activeCharts.length) {
     const ch = activeCharts.pop();
     if (ch) ch.destroy();
   }
   messages.innerHTML = '';
-  $('insightsWorkspaceCard').hidden = true;
 
   const fd = new FormData();
   fd.append('file', file);
@@ -789,18 +600,6 @@ async function uploadFile(file) {
 
     const intro = renderUploadedWorkspace(d);
     note.innerHTML = intro;
-
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    currentConversation = {
-      id: 'conv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      file: d.file,
-      createdAt: timeStr,
-      updatedAt: timeStr,
-      uploadData: d,
-      turns: [],
-    };
-    await persistCurrentConversation();
 
     $('question').disabled = false;
     $('sendBtn').disabled = false;
@@ -852,11 +651,6 @@ $('chatForm').addEventListener('submit', async (e) => {
           if (canvas) activeCharts.push(createThemedChart(canvas, job.config, true));
         });
       }
-      if (currentConversation) {
-        currentConversation.turns.push({ q, response: d });
-        currentConversation.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        await persistCurrentConversation();
-      }
     }
   } catch (err) {
     clearInterval(timer);
@@ -866,5 +660,3 @@ $('chatForm').addEventListener('submit', async (e) => {
   $('sendBtn').disabled = false;
   messages.scrollTop = messages.scrollHeight;
 });
-
-syncHistoryFromServer();
