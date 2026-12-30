@@ -16,8 +16,19 @@ if (class_exists(\Dotenv\Dotenv::class)) {
     $dotenv->safeLoad();
 }
 
-// Read Gemini API key
-define('GEMINI_API_KEY', $_ENV['GEMINI_API_KEY'] ?? '');
+// Read Gemini API key from .env or platform environment variables (Docker / Hugging Face secrets)
+$geminiKey = '';
+foreach ([
+    $_ENV['GEMINI_API_KEY'] ?? null,
+    $_SERVER['GEMINI_API_KEY'] ?? null,
+    getenv('GEMINI_API_KEY'),
+] as $candidate) {
+    if (is_string($candidate) && trim($candidate) !== '') {
+        $geminiKey = trim($candidate);
+        break;
+    }
+}
+define('GEMINI_API_KEY', $geminiKey);
 
 // ========================================
 // GEMINI API CONFIGURATION

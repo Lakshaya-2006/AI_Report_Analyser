@@ -267,9 +267,6 @@ class GeminiClient
         }
 
         $modelsToTry = [$model];
-        if ($model !== 'gemini-helium' && !isset($options['model'])) {
-            $modelsToTry[] = 'gemini-helium';
-        }
 
         $lastErr = 'Unknown error';
         foreach ($modelsToTry as $tryModel) {

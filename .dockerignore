@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+vendor
+storage
+uploads
+tests
+*.log
+.DS_Store
+Thumbs.db
